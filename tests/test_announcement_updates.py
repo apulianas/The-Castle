@@ -277,6 +277,24 @@ def test_x_move_and_bluesky_move_share_roster_deduplication(tmp_path):
     assert len(merge_roster_moves([direct], [mirror])) == 1
 
 
+def test_club_signing_and_espn_promotion_are_one_roster_move():
+    club = parse_roster_move(BlueskyPost(
+        uri="at://did:plc:x/app.bsky.feed.post/123",
+        text=(
+            "We have signed CB Greedy Vance to the practice squad and signed "
+            "LB Kaimon Rucker to the 53-man roster."
+        ),
+        created_at=datetime(2026, 10, 7, 20, tzinfo=timezone.utc),
+        image_urls=(),
+    ), ZONE)
+    espn = move(
+        "Signed CB Greedy Vance to the practice squad. "
+        "Promoted LB Kaimon Rucker to the active roster."
+    )
+
+    assert len(merge_roster_moves([espn], [club])) == 1
+
+
 @pytest.mark.parametrize("webhook", [False, True])
 @pytest.mark.parametrize("club_first", [False, True])
 def test_espn_s_copy_of_a_club_x_post_hours_later_is_not_posted_again(

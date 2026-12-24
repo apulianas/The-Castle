@@ -57,6 +57,17 @@ def test_signing_origin_is_not_its_destination():
     assert not same_roster_move(active, practice)
 
 
+def test_signing_and_promotion_to_the_active_roster_are_the_same_move():
+    signed = transaction("Signed LB Kaimon Rucker to the 53-man roster.")
+    promoted = transaction("Promoted LB Kaimon Rucker to the active roster.")
+
+    assert move_details(signed) == move_details(promoted)
+    assert same_roster_move(signed, promoted)
+    assert not same_roster_move(
+        promoted, transaction("Signed LB Kaimon Rucker to the practice squad.")
+    )
+
+
 def test_added_destination_is_preferred_without_losing_known_destination():
     short = transaction("Signed LB Carl Jones from the practice squad.")
     full = transaction("Signed LB Carl Jones to the active roster.")
