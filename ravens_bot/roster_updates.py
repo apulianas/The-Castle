@@ -60,6 +60,8 @@ def move_details(transaction: Transaction) -> frozenset[tuple[str, str, str]]:
                 )
                 if re.search(pattern, text)
             ), "")
+            if location == "active roster" and verb == "promoted":
+                verb = "signed"
         for move in extract_player_moves(sentence):
             details.add((_player_key(move.player.name), verb, location))
     return frozenset(details)
