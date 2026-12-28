@@ -68,6 +68,24 @@ def test_signing_and_promotion_to_the_active_roster_are_the_same_move():
     )
 
 
+def test_reinstatement_from_injured_reserve_matches_activation():
+    activated = transaction("Activated CB Bilhal Kone from injured reserve.")
+    reinstated = transaction("Reinstated CB Bilhal Kone from injured reserve.")
+
+    assert same_roster_move(activated, reinstated)
+    assert same_roster_move(reinstated, activated)
+
+
+@pytest.mark.parametrize("description", [
+    "Reinstated CB Bilhal Kone from suspension.",
+    "Reinstated CB Bilhal Kone.",
+    "Reinstated CB Bilhal Kone to injured reserve.",
+])
+def test_other_reinstatements_do_not_match_activation_from_injured_reserve(description):
+    activated = transaction("Activated CB Bilhal Kone from injured reserve.")
+    assert not same_roster_move(activated, transaction(description))
+
+
 def test_added_destination_is_preferred_without_losing_known_destination():
     short = transaction("Signed LB Carl Jones from the practice squad.")
     full = transaction("Signed LB Carl Jones to the active roster.")
