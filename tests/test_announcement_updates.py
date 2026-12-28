@@ -277,6 +277,69 @@ def test_x_move_and_bluesky_move_share_roster_deduplication(tmp_path):
     assert len(merge_roster_moves([direct], [mirror])) == 1
 
 
+def test_club_signing_and_espn_promotion_are_one_roster_move():
+    club = parse_roster_move(BlueskyPost(
+        uri="at://did:plc:x/app.bsky.feed.post/123",
+        text=(
+            "We have signed CB Greedy Vance to the practice squad and signed "
+            "LB Kaimon Rucker to the 53-man roster."
+        ),
+        created_at=datetime(2026, 10, 7, 20, tzinfo=timezone.utc),
+        image_urls=(),
+    ), ZONE)
+    espn = move(
+        "Signed CB Greedy Vance to the practice squad. "
+        "Promoted LB Kaimon Rucker to the active roster."
+    )
+
+    assert len(merge_roster_moves([espn], [club])) == 1
+
+
+@pytest.mark.parametrize("webhook", [False, True])
+@pytest.mark.parametrize("club_first", [False, True])
+def test_activation_and_reinstatement_reports_do_not_double_post(
+    tmp_path, webhook, club_first,
+):
+    bot, target, _ = setup_bot(tmp_path, webhook)
+    club = parse_roster_move(BlueskyPost(
+        uri="https://x.com/Ravens/status/123",
+        text=(
+            "We have activated CB Bilhal Kone from injured reserve and placed NT "
+            "John Jenkins on injured reserve. Signed WR Octavian Smith to the practice squad."
+        ),
+        created_at=datetime(2026, 10, 7, 20, tzinfo=timezone.utc),
+        image_urls=(), handle="Ravens", source="X",
+    ), ZONE)
+    espn = move(
+        "Placed DT John Jenkins on injured reserve. Reinstated CB Bilhal Kone "
+        "from injured reserve. Signed WR Octavian Smith to the practice squad."
+    )
+
+    assert len(merge_roster_moves([espn], [club])) == 1
+    for report in (club, espn) if club_first else (espn, club):
+        poll(bot, target, [report])
+        bot.announcement_state.load()
+    assert target.destination.send.await_count == 1
+
+
+@pytest.mark.parametrize("first,second", [
+    ("Activated CB Bilhal Kone from the PUP list.",
+     "Reinstated CB Bilhal Kone from the physically unable to perform list."),
+    ("Promoted LB Carl Jones from the practice squad.",
+     "Signed LB Carl Jones from the practice squad."),
+])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_equivalent_reserve_and_practice_squad_reports_do_not_double_post(
+    tmp_path, first, second, reverse,
+):
+    bot, target, _ = setup_bot(tmp_path, False)
+    reports = (move(first, source="bluesky"), move(second))
+    for report in reversed(reports) if reverse else reports:
+        poll(bot, target, [report])
+        bot.announcement_state.load()
+    assert target.destination.send.await_count == 1
+
+
 @pytest.mark.parametrize("webhook", [False, True])
 @pytest.mark.parametrize("club_first", [False, True])
 def test_espn_s_copy_of_a_club_x_post_hours_later_is_not_posted_again(

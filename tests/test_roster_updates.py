@@ -57,6 +57,80 @@ def test_signing_origin_is_not_its_destination():
     assert not same_roster_move(active, practice)
 
 
+def test_signing_and_promotion_to_the_active_roster_are_the_same_move():
+    signed = transaction("Signed LB Kaimon Rucker to the 53-man roster.")
+    promoted = transaction("Promoted LB Kaimon Rucker to the active roster.")
+
+    assert move_details(signed) == move_details(promoted)
+    assert same_roster_move(signed, promoted)
+    assert not same_roster_move(
+        promoted, transaction("Signed LB Kaimon Rucker to the practice squad.")
+    )
+
+
+def test_promotion_from_practice_squad_matches_signing_from_practice_squad():
+    promoted = transaction("Promoted LB Carl Jones from the practice squad.")
+    signed = transaction("Signed LB Carl Jones from the practice squad.")
+    assert same_roster_move(promoted, signed)
+    assert same_roster_move(signed, promoted)
+    assert not same_roster_move(
+        promoted, transaction("Signed LB Carl Jones to the practice squad.")
+    )
+    assert not same_roster_move(
+        promoted, transaction("Elevated LB Carl Jones from the practice squad.")
+    )
+
+
+@pytest.mark.parametrize("reserve", [
+    "physically unable to perform list",
+    "PUP list",
+    "non-football injury list",
+    "NFI list",
+])
+def test_reinstatement_from_other_reserve_lists_matches_activation(reserve):
+    activated = transaction(f"Activated CB Bilhal Kone from the {reserve}.")
+    reinstated = transaction(f"Reinstated CB Bilhal Kone from the {reserve}.")
+    assert same_roster_move(activated, reinstated)
+    assert same_roster_move(reinstated, activated)
+    assert not same_roster_move(
+        reinstated, transaction("Activated CB Bilhal Kone.")
+    )
+    assert not same_roster_move(
+        reinstated, transaction("Activated CB Bilhal Kone from injured reserve.")
+    )
+    assert not same_roster_move(
+        reinstated, transaction(f"Activated CB Bilhal Kone to the {reserve}.")
+    )
+    assert same_roster_move(
+        activated, transaction("Activated CB Bilhal Kone.")
+    )
+
+
+def test_different_reserve_lists_do_not_match():
+    activated = transaction("Activated CB Bilhal Kone from the PUP list.")
+    reinstated = transaction("Reinstated CB Bilhal Kone from the NFI list.")
+    assert not same_roster_move(activated, reinstated)
+    assert not same_roster_move(reinstated, activated)
+
+
+def test_reinstatement_from_injured_reserve_matches_activation():
+    activated = transaction("Activated CB Bilhal Kone from injured reserve.")
+    reinstated = transaction("Reinstated CB Bilhal Kone from injured reserve.")
+
+    assert same_roster_move(activated, reinstated)
+    assert same_roster_move(reinstated, activated)
+
+
+@pytest.mark.parametrize("description", [
+    "Reinstated CB Bilhal Kone from suspension.",
+    "Reinstated CB Bilhal Kone.",
+    "Reinstated CB Bilhal Kone to injured reserve.",
+])
+def test_other_reinstatements_do_not_match_activation_from_injured_reserve(description):
+    activated = transaction("Activated CB Bilhal Kone from injured reserve.")
+    assert not same_roster_move(activated, transaction(description))
+
+
 def test_added_destination_is_preferred_without_losing_known_destination():
     short = transaction("Signed LB Carl Jones from the practice squad.")
     full = transaction("Signed LB Carl Jones to the active roster.")
