@@ -322,6 +322,24 @@ def test_activation_and_reinstatement_reports_do_not_double_post(
     assert target.destination.send.await_count == 1
 
 
+@pytest.mark.parametrize("first,second", [
+    ("Activated CB Bilhal Kone from the PUP list.",
+     "Reinstated CB Bilhal Kone from the physically unable to perform list."),
+    ("Promoted LB Carl Jones from the practice squad.",
+     "Signed LB Carl Jones from the practice squad."),
+])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_equivalent_reserve_and_practice_squad_reports_do_not_double_post(
+    tmp_path, first, second, reverse,
+):
+    bot, target, _ = setup_bot(tmp_path, False)
+    reports = (move(first, source="bluesky"), move(second))
+    for report in reversed(reports) if reverse else reports:
+        poll(bot, target, [report])
+        bot.announcement_state.load()
+    assert target.destination.send.await_count == 1
+
+
 @pytest.mark.parametrize("webhook", [False, True])
 @pytest.mark.parametrize("club_first", [False, True])
 def test_espn_s_copy_of_a_club_x_post_hours_later_is_not_posted_again(

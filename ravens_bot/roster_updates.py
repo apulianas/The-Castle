@@ -40,6 +40,8 @@ def move_details(transaction: Transaction) -> frozenset[tuple[str, str, str]]:
         sentence = sentence[:1].upper() + sentence[1:]
         verb = normalize_name(transaction_action(sentence) or "")
         text = sentence.lower()
+        from_practice_squad = re.search(r"\bfrom\s+(?:the\s+)?practice squad\b", text)
+        destination = None
         if "elevat" in text and (verb == "elevated" or "standard" in text):
             verb, location = "elevated", "practice squad"
         else:
@@ -60,12 +62,21 @@ def move_details(transaction: Transaction) -> frozenset[tuple[str, str, str]]:
                 )
                 if re.search(pattern, text)
             ), "")
-            if location == "active roster" and verb == "promoted":
+            if verb == "promoted" and (
+                location == "active roster" or (from_practice_squad and destination is None)
+            ):
                 verb = "signed"
+                location = "active roster"
             elif verb == "reinstated" and re.search(
                 r"\bfrom\s+(?:the\s+)?(?:injured reserve|reserve.injured|ir)\b", text
             ):
                 verb = "activated"
+            elif verb in {"activated", "reinstated"} and re.search(
+                r"\bfrom\s+(?:the\s+)?(?:physically unable|pup\b|non.?football injury|nfi\b)",
+                text,
+            ):
+                # Only equate these different verbs when both specify the origin.
+                verb += "-from-reserve"
         for move in extract_player_moves(sentence):
             details.add((_player_key(move.player.name), verb, location))
     return frozenset(details)
@@ -79,7 +90,15 @@ def _covers(
 ) -> bool:
     return all(
         any(
-            name == other_name and verb == other_verb
+            name == other_name
+            and (
+                verb.removesuffix("-from-reserve") == other_verb.removesuffix("-from-reserve")
+                or (
+                    {verb, other_verb}
+                    == {"activated-from-reserve", "reinstated-from-reserve"}
+                    and location == other_location != ""
+                )
+            )
             and (
                 not location or location == other_location
                 or (not other_location and not preserve_locations)
